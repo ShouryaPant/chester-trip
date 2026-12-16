@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>London, 21–22 December</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#1f1f1f;--mute:#5f6368;--line:#e3e5e8;--soft:#f3f5f7;--blue:#1a5fd0;--on:#fff;--green:#137a43;--red:#b3261e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1b1c1f;--ink:#e8eaed;--mute:#a2a8b0;--line:#34363b;--soft:#26282c;--blue:#8ab4f8;--on:#10233f;--green:#7ad3a0;--red:#f2a19b}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:14px/1.45 Roboto,system-ui,sans-serif;display:flex;flex-direction:column}
+#wrap{position:relative;height:46%;flex:none}#map{height:100%;background:var(--soft);z-index:0}
+#panel{flex:1;overflow:auto;padding-bottom:env(safe-area-inset-bottom)}
+@media(min-width:800px){body{flex-direction:row-reverse}#wrap{height:100%;flex:1}#panel{flex:0 0 400px;border-right:1px solid var(--line)}}
+#search{position:absolute;z-index:500;top:calc(10px + env(safe-area-inset-top));left:54px;right:10px;max-width:420px}
+input,select{font:inherit;width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#search input{box-shadow:0 2px 8px #0003}#hits{background:var(--bg);border-radius:8px;max-height:220px;overflow:auto;box-shadow:0 2px 8px #0003}#hits button{display:block;width:100%;text-align:left;border:0;border-radius:0}
+button,.b{font:500 13px/1.3 inherit;font-family:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--blue);cursor:pointer;text-decoration:none;display:inline-block}
+.primary{background:var(--blue);border-color:var(--blue);color:var(--on)}button:disabled{opacity:.35}
+#me{position:absolute;z-index:500;right:10px;bottom:24px;box-shadow:0 2px 8px #0003}
+.pad{padding:12px 16px}h1{font-size:19px;font-weight:600;margin:0}.m{color:var(--mute);font-size:12.5px}
+#tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}#tabs button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mute)}#tabs .on{color:var(--blue);border-color:var(--blue)}
+#note{background:var(--soft);color:var(--red);padding:10px 16px}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:56px 28px 1fr;gap:8px;padding:0 16px}
+time{font-size:12px;color:var(--mute);padding-top:12px;text-align:right}
+.rail{position:relative;display:flex;justify-content:center;padding-top:10px}.rail:before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--line)}
+.rail i{position:relative;width:24px;height:24px;border-radius:50%;background:var(--bg);border:2px solid var(--blue);color:var(--blue);font:600 11px/20px inherit;font-style:normal;text-align:center}
+.done .rail i{background:var(--green);border-color:var(--green);color:var(--on)}
+.body{border-bottom:1px solid var(--line);padding:10px 0;min-width:0}.title{all:unset;display:block;width:100%;cursor:pointer;font-weight:500}.title:focus-visible{outline:2px solid var(--blue)}
+.detail{margin-top:8px}.detail>*{margin:0 6px 6px 0}.warn{color:var(--red);font-size:12.5px}
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#1a5fd0;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.pin span{display:block;transform:rotate(45deg);color:#fff;font:600 11px/22px sans-serif;text-align:center}.pin.done{background:#137a43}.pin.sel{background:#d93025}
+.dot{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 8px #1a73e833}
+</style></head><body>
+<div id="wrap"><div id="map"></div>
+<div id="search"><input id="q" placeholder="Search a place to add" aria-label="Search a place to add" autocomplete="off"><div id="hits"></div></div>
+<button id="me">My location</button></div>
+<main id="panel"><div id="note" role="status" hidden></div>
+<div class="pad"><h1>London, 21–22 December</h1><div id="sum" class="m"></div></div>
+<div id="tabs"><button>Mon 21 · Lights</button><button>Tue 22 · Landmarks</button></div>
+<div class="pad"><button id="share">Share this plan</button> <button id="all">Whole route</button> <button id="reset">Reset day</button>
+<p class="m">Tap a stop to navigate, move or remove it. Add places with the search box, or press and hold the map (right-click on a computer).</p></div>
+<ol id="list"></ol>
+<p class="pad m">Times are estimates from your stop order. Check live Tube and bus service before you travel. Map data © OpenStreetMap contributors.</p></main>
+<script>
+const DAYS=[[{"n": "Victoria Coach Station", "a": 51.49249, "o": -0.14873, "t": "1:00 pm", "m": "s", "h": "Start here.", "x": "Arrive and head to the Victoria Tube station."}, {"n": "Travelodge Vauxhall (drop bags)", "a": 51.48558, "o": -0.12388, "t": "1:20 pm", "m": "t", "h": "Victoria line towards Brixton, 2 stops to Vauxhall.", "x": "Drop bags; check in now only if they let you. 3 Bondway, SW8 1SJ."}, {"n": "Winter Wonderland + lunch", "a": 51.5055, "o": -0.16, "t": "2:00 pm", "m": "t", "h": "Victoria line to Green Park, Piccadilly line to Hyde Park Corner.", "x": "Book a timed slot. Eat lunch at the food stalls. Leave by 3:00."}, {"n": "Ever After Garden", "a": 51.49144, "o": -0.15966, "t": "3:30 pm", "m": "w", "h": "Walk south through Belgravia to Sloane Square.", "x": "Last night. Free, opens 3pm. Best as it gets dark."}, {"n": "Harrods", "a": 51.49941, "o": -0.16323, "t": "4:15 pm", "m": "w", "h": "Walk up Sloane Street.", "x": "Windows and Food Halls. Leave by 4:50."}, {"n": "St Christopher's Place", "a": 51.51512, "o": -0.15004, "t": "5:15 pm", "m": "t", "h": "Piccadilly line Knightsbridge to Green Park, Jubilee line to Bond Street.", "x": "Small lane of lights beside Bond Street station."}, {"n": "Selfridges (Oxford Street)", "a": 51.51442, "o": -0.15277, "t": "5:25 pm", "m": "w", "h": "Walk to Oxford Street.", "x": "Christmas windows. Open late."}, {"n": "Oxford Street lights", "a": 51.5149, "o": -0.148, "t": "5:50 pm", "m": "w", "h": "Walk east along Oxford Street to New Bond Street.", "x": "On from 4pm."}, {"n": "Dior, New Bond Street", "a": 51.51052, "o": -0.14308, "t": "6:05 pm", "m": "w", "h": "Turn south down New Bond Street.", "x": "160-162. Shuts 7pm."}, {"n": "Cartier", "a": 51.50971, "o": -0.14187, "t": "6:12 pm", "m": "w", "h": "A few doors further south.", "x": "175-177 New Bond Street. Shuts 7pm."}, {"n": "Ralph Lauren", "a": 51.50973, "o": -0.1416, "t": "6:18 pm", "m": "w", "h": "Next door, more or less.", "x": "1 New Bond Street. Shuts 7pm on Mondays."}, {"n": "Old Bond St + The Royal Arcade", "a": 51.509, "o": -0.1413, "t": "6:25 pm", "m": "w", "h": "Continue onto Old Bond Street.", "x": "The arcade entrance is on your left."}, {"n": "Burlington Arcade", "a": 51.50835, "o": -0.13958, "t": "6:35 pm", "m": "w", "h": "Via Burlington Gardens or Piccadilly.", "x": "Shuts 7pm on weekdays, so don't linger earlier."}, {"n": "Fortnum & Mason", "a": 51.50837, "o": -0.13831, "t": "6:50 pm", "m": "w", "h": "Cross Piccadilly.", "x": "Open until 10pm tonight."}, {"n": "Berkeley Square + Annabel's", "a": 51.50916, "o": -0.1463, "t": "7:10 pm", "m": "w", "h": "Walk back west and up Berkeley Street.", "x": "Annabel's is members only: enjoy the facade at 46."}, {"n": "Piccadilly Circus", "a": 51.5101, "o": -0.134, "t": "7:35 pm", "m": "w", "h": "Walk back east along Piccadilly.", "x": "Screens and the Regent Street angels."}, {"n": "Regent Street lights", "a": 51.5114, "o": -0.1382, "t": "7:45 pm", "m": "w", "h": "Head up the curve of Regent Street.", "x": "On until 11pm."}, {"n": "Hamleys", "a": 51.51283, "o": -0.14008, "t": "7:55 pm", "m": "w", "h": "Continue north.", "x": "188-196 Regent Street. Open until 9pm."}, {"n": "Liberty", "a": 51.51387, "o": -0.14003, "t": "8:10 pm", "m": "w", "h": "A little further, turn onto Great Marlborough Street.", "x": "Open until 9pm."}, {"n": "Carnaby Street", "a": 51.513, "o": -0.1389, "t": "8:20 pm", "m": "w", "h": "Just behind Liberty.", "x": "Overhead light installation."}, {"n": "Soho (dinner)", "a": 51.5136, "o": -0.1337, "t": "8:30 pm", "m": "w", "h": "Walk east into Soho.", "x": "Sit down for dinner. Book ahead for a group."}, {"n": "Leicester Square", "a": 51.5105, "o": -0.1301, "t": "9:30 pm", "m": "w", "h": "South via Wardour Street.", "x": "Lights and festive stalls."}, {"n": "Seven Dials", "a": 51.5138, "o": -0.127, "t": "9:45 pm", "m": "w", "h": "North up Charing Cross Road, then Monmouth Street.", "x": "Lights over all the little streets."}, {"n": "Covent Garden", "a": 51.512, "o": -0.1228, "t": "10:00 pm", "m": "w", "h": "Walk down to the Piazza.", "x": "Big tree and Market Building."}, {"n": "The Savoy", "a": 51.5103, "o": -0.1204, "t": "10:30 pm", "m": "w", "h": "South to the Strand.", "x": "Entrance and tree, seen from Savoy Court."}, {"n": "Trafalgar Square tree", "a": 51.508, "o": -0.1281, "t": "10:50 pm", "m": "w", "h": "West along the Strand.", "x": "Last stop of lights."}, {"n": "Travelodge Vauxhall", "a": 51.48558, "o": -0.12388, "t": "11:30 pm", "m": "t", "h": "Bus 87 from Whitehall towards Vauxhall. Check it live; a taxi is the backup.", "x": "Check in if you haven't. Done."}], [{"n": "Travelodge Vauxhall check-out", "a": 51.48558, "o": -0.12388, "t": "8:00 am", "m": "s", "h": "Check out and take your bags.", "x": "Have breakfast nearby."}, {"n": "Victoria: drop bags", "a": 51.49249, "o": -0.14873, "t": "8:20 am", "m": "t", "h": "Victoria line from Vauxhall to Victoria.", "x": "Leave bags at left luggage at the coach station."}, {"n": "Buckingham Palace", "a": 51.50136, "o": -0.14189, "t": "8:45 am", "m": "w", "h": "Walk up Buckingham Palace Road.", "x": "The King's official London home. Photos by the Victoria Memorial."}, {"n": "Westminster Abbey", "a": 51.49937, "o": -0.1273, "t": "9:30 am", "m": "w", "h": "Cross St James's Park, then Birdcage Walk.", "x": "Coronation church since 1066. Ticketed."}, {"n": "Big Ben and Houses of Parliament", "a": 51.5007, "o": -0.1246, "t": "10:45 am", "m": "w", "h": "Cross Parliament Square.", "x": "Big Ben is the bell inside the Elizabeth Tower."}, {"n": "Westminster Bridge", "a": 51.5009, "o": -0.1219, "t": "11:00 am", "m": "w", "h": "Walk onto the bridge.", "x": "Classic view of Parliament across the Thames."}, {"n": "London Eye", "a": 51.5033, "o": -0.1196, "t": "11:10 am", "m": "w", "h": "Down the steps to South Bank.", "x": "A rotation takes about 30 minutes. Book ahead."}, {"n": "Thames walk: Millennium Bridge", "a": 51.5095, "o": -0.0985, "t": "11:55 am", "m": "w", "h": "Follow the river east along South Bank, past Tate Modern.", "x": "Footbridge with a straight view to St Paul's."}, {"n": "St Paul's Cathedral + lunch", "a": 51.5138, "o": -0.0984, "t": "12:25 pm", "m": "w", "h": "Cross the bridge and walk up.", "x": "Wren's domed cathedral. See it outside, then eat nearby."}, {"n": "Tower of London", "a": 51.50811, "o": -0.07595, "t": "1:45 pm", "m": "t", "h": "Tube or bus to Tower Hill. Check the route in Google Maps.", "x": "Fortress and home of the Crown Jewels. Last entry 3pm."}, {"n": "Tower Bridge", "a": 51.5055, "o": -0.0754, "t": "3:40 pm", "m": "w", "h": "Follow the river past the Tower.", "x": "Victorian bascule bridge. Lit up as dusk falls."}, {"n": "Sky Garden", "a": 51.51124, "o": -0.08355, "t": "4:30 pm", "m": "w", "h": "Cross back north to 20 Fenchurch Street.", "x": "Free viewing garden. Booking advised."}, {"n": "Leadenhall Market", "a": 51.5128, "o": -0.0835, "t": "5:20 pm", "m": "w", "h": "A short walk north.", "x": "Covered Victorian market with a Christmas tree."}, {"n": "Victoria Coach Station: home", "a": 51.49249, "o": -0.14873, "t": "6:15 pm", "m": "t", "h": "District or Circle line from Monument to Victoria.", "x": "Collect bags and buy food. Coach leaves 7pm."}]];
+const $=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const mins=t=>{const [,h,m,p]=t.match(/(\d+):(\d+) (\w\w)/);return (h%12+(p==='pm'?12:0))*60+ +m};
+const clock=v=>{v=Math.round(v)%1440;return `${Math.floor(v/60)%12||12}:${String(v%60).padStart(2,'0')} ${v<720?'am':'pm'}`};
+const gap=(a,b)=>12742*Math.asin(Math.sqrt(Math.sin((b.a-a.a)*Math.PI/360)**2+Math.cos(a.a*Math.PI/180)*Math.cos(b.a*Math.PI/180)*Math.sin((b.o-a.o)*Math.PI/360)**2))*1.3;
+const travel=(m,d)=>m==='t'?d*4+8:d*13;
+const SHUT={'Dior':1140,'Cartier':1140,'Ralph':1140,'Burlington':1140,'Tower of London':900,'Victoria Coach Station: home':1140};
+const BASE=DAYS.map((day,d)=>day.map((s,k)=>{const n=day[k+1];return {...s,id:d+'-'+k,prev:k?d+'-'+(k-1):'',stay:n?Math.max(5,mins(n.t)-mins(s.t)-travel(n.m,gap(s,n))):0}}));
+const START=DAYS.map(d=>mins(d[0].t));
+let plan=BASE.map(d=>d.slice()),done={},day=0,sel=null,map,layer,dot,here,watch=null,draw=0;
+const note=t=>{$('note').textContent=t;$('note').hidden=!t};
+const pack=()=>plan.map(d=>d.map(s=>s.id[0]==='c'?[s.n,s.a,s.o]:s.id));
+function unpack(p){return p.map((d,i)=>d.map((x,k)=>{if(typeof x==='string'){const s=BASE.flat().find(b=>b.id===x);if(!s)throw 0;return s}
+ const [n,a,o]=x;if(!Number.isFinite(a)||!Number.isFinite(o))throw 0;return custom(String(n).slice(0,80),a,o,'c'+i+'-'+k)}))}
+function custom(n,a,o,id){return {n,a,o,id:id||'c'+Date.now(),x:'Added by your group.',stay:20}}
+const keep=()=>{try{localStorage.setItem('ldn2',JSON.stringify({p:pack(),done}))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('ldn2'));if(s){done=s.done||{};plan=unpack(s.p)}}catch(e){}
+if(location.hash.startsWith('#p='))try{plan=unpack(JSON.parse(decodeURIComponent(location.hash.slice(3))));keep();history.replaceState(null,'',location.pathname);note('Shared plan loaded.')}catch(e){note('That shared link is incomplete. Showing your saved plan.')}
+function legs(){let t=START[day];return plan[day].map((s,k)=>{const p=plan[day][k-1];if(!p)return {s,t,d:0,m:'s'};
+ const same=s.prev===p.id,d=gap(p,s),m=same?s.m:d>1.6?'t':'w';t+=p.stay+travel(m,d);return {s,t,d,m,same}})}
+if(window.L){
+ map=L.map('map',{zoomControl:true}).setView([51.507,-0.135],13);
+ const src=['https://tile.openstreetmap.org/{z}/{x}/{y}.png','https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'];
+ let ok=false;const tiles=n=>{let bad=0,left=false;const t=L.tileLayer(src[n],{maxZoom:19,attribution:n?'Tiles © Esri':'© OpenStreetMap'}).addTo(map);
+  t.on('tileload',()=>ok=true);t.on('tileerror',()=>{if(ok||left||++bad<3)return;left=true;map.removeLayer(t);if(src[n+1])tiles(n+1);else note('Map images are blocked here. Open the hosted https link in Chrome or Safari.')})};
+ tiles(location.protocol==='https:'?0:1);layer=L.layerGroup().addTo(map);
+ map.on('contextmenu',e=>{const n=prompt('Name this stop');if(n)add(custom(n.slice(0,80),+e.latlng.lat.toFixed(5),+e.latlng.lng.toFixed(5)))});
+}else{$('map').textContent='The map library did not load. Check your connection and reload.'}
+function add(s){const d=plan[day],at=d.findIndex(x=>x.id===sel);d.splice(at<0?d.length:at+1,0,s);sel=s.id;keep();render(true)}
+function fit(){if(map&&plan[day].length)map.fitBounds(plan[day].map(s=>[s.a,s.o]),{padding:[30,30],maxZoom:16})}
+function pick(id,pan){sel=id;render();const s=plan[day].find(x=>x.id===id);if(map&&pan&&s)map.setView([s.a,s.o],17)}
+function move(k,by){const d=plan[day];[d[k],d[k+by]]=[d[k+by],d[k]];keep();render(true)}
+function render(redraw){
+ const L2=legs(),walk=L2.reduce((a,x)=>a+(x.m==='w'?x.d:0),0),ride=L2.reduce((a,x)=>a+(x.m==='t'?x.d:0),0),n=L2.length;
+ $('sum').textContent=n?`${n} stops · ${walk.toFixed(1)} km walk · ${ride.toFixed(1)} km Tube/bus · ends about ${clock(L2[n-1].t)} · ${L2.filter(x=>done[x.s.id]).length} visited`:'No stops. Search to add one.';
+ [...$('tabs').children].forEach((b,i)=>b.className=i===day?'on':'');
+ $('list').textContent='';
+ L2.forEach(({s,t,d,m,same},k)=>{
+  const li=el('li',null,done[s.id]?'done':''),rail=el('div',null,'rail'),body=el('div',null,'body'),title=el('button',s.n,'title');
+  rail.append(el('i',k+1));title.onclick=()=>pick(sel===s.id?null:s.id,true);
+  body.append(title,el('div',k?`${m==='t'?'Tube/bus':'Walk'} ${d.toFixed(1)} km · ${Math.max(1,Math.round(travel(m,d)))} min`:'Start','m'));
+  const shut=Object.keys(SHUT).find(x=>s.n.startsWith(x));if(shut&&t>SHUT[shut])body.append(el('div',`Too late: needs to be before ${clock(SHUT[shut])}`,'warn'));
+  if(sel===s.id){const box=el('div',null,'detail');
+   box.append(el('div',s.x),el('div',same?s.h:k?'Order changed: follow Directions for this leg.':'','m'));
+   const go=el('a','Directions','b primary');go.target='_blank';go.rel='noopener';go.href=`https://www.google.com/maps/dir/?api=1&destination=${s.a},${s.o}&travelmode=${m==='t'?'transit':'walking'}`;
+   const btn=(x,f,off)=>{const b=el('button',x);b.disabled=!!off;b.onclick=f;box.append(b)};
+   box.append(go);btn(done[s.id]?'Undo visited':'Mark visited',()=>{done[s.id]=!done[s.id];if(done[s.id]&&plan[day][k+1])sel=plan[day][k+1].id;keep();render(true)});
+   btn('Move up',()=>move(k,-1),!k);btn('Move down',()=>move(k,1),k===n-1);
+   btn('Remove',()=>{if(confirm('Remove '+s.n+'?')){plan[day].splice(k,1);sel=null;keep();render(true)}});body.append(box)}
+  li.append(el('time',clock(t)),rail,body);$('list').append(li)});
+ if(!map)return;
+ layer.clearLayers();const id=++draw;
+ L2.forEach(({s,m},k)=>{
+  if(k){const p=L2[k-1].s,line=L.polyline([[p.a,p.o],[s.a,s.o]],{color:'#1a5fd0',weight:5,opacity:.75,dashArray:m==='t'?'4 9':null}).addTo(layer);if(m==='w')street(p,s,line,id,k)}
+  L.marker([s.a,s.o],{zIndexOffset:s.id===sel?1000:0,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,30],html:`<div class="pin${done[s.id]?' done':''}${s.id===sel?' sel':''}"><span>${k+1}</span></div>`})}).bindTooltip(el('span',s.n),{direction:'top',offset:[0,-28]}).on('click',()=>pick(s.id)).addTo(layer)});
+ if(redraw===1)fit();
+}
+const paths={};let queue=Promise.resolve();
+function street(a,b,line,id,k){const u=`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${a.o},${a.a};${b.o},${b.a}?overview=full&geometries=geojson`;
+ if(paths[u])return line.setLatLngs(paths[u]);
+ queue=queue.then(async()=>{if(id!==draw)return;try{const j=await(await fetch(u,{signal:AbortSignal.timeout(8000)})).json();paths[u]=j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]);if(id===draw)line.setLatLngs(paths[u])}catch(e){}await new Promise(r=>setTimeout(r,1100))})}
+let timer,asked=0;
+$('q').oninput=()=>{clearTimeout(timer);const q=$('q').value.trim(),mine=++asked;$('hits').textContent='';if(q.length<3)return;
+ timer=setTimeout(async()=>{try{const j=await(await fetch('https://photon.komoot.io/api/?limit=5&lat=51.51&lon=-0.13&bbox=-0.52,51.28,0.33,51.69&q='+encodeURIComponent(q))).json();if(mine!==asked)return;
+  j.features.forEach(f=>{const p=f.properties,name=p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||q,b=el('button',[name,p.street,p.postcode].filter(Boolean).join(', '));
+   b.onclick=()=>{$('q').value='';$('hits').textContent='';const [o,a]=f.geometry.coordinates;add(custom(name,a,o));if(map)map.setView([a,o],16)};$('hits').append(b)});
+  if(!j.features.length)$('hits').append(el('button','No places found'))}catch(e){if(mine===asked)$('hits').append(el('button','Search unavailable. Press and hold the map instead.'))}},600)};
+$('me').onclick=()=>{
+ if(!window.isSecureContext||window.top!==window)return note('Location cannot work in a preview or downloaded file. Open the hosted https link in Chrome or Safari.');
+ if(!navigator.geolocation)return note('This browser cannot share location.');
+ if(here&&map)return map.setView(here,17);
+ if(watch!==null)return;note('Finding you…');
+ watch=navigator.geolocation.watchPosition(g=>{const first=!here;here=[g.coords.latitude,g.coords.longitude];note('');
+  if(map){if(dot)dot.setLatLng(here);else dot=L.marker(here,{icon:L.divIcon({className:'',html:'<div class="dot"></div>',iconSize:[16,16]})}).addTo(map);if(first)map.setView(here,16)}},
+ e=>{navigator.geolocation.clearWatch(watch);watch=null;note(e.code===1?'Location is blocked. Turn on phone location, allow it for your browser and this site, then reload.':'No location fix yet. Step outside and try again.')},{enableHighAccuracy:true,timeout:20000})};
+[...$('tabs').children].forEach((b,i)=>b.onclick=()=>{day=i;sel=null;render(1)});
+$('all').onclick=fit;
+$('reset').onclick=()=>{if(confirm('Restore the original route for this day?')){plan[day]=BASE[day].slice();sel=null;keep();render(1)}};
+$('share').onclick=async()=>{if(!location.protocol.startsWith('http'))return note('Host the file first, then share the https link.');
+ const url=location.origin+location.pathname+'#p='+encodeURIComponent(JSON.stringify(pack()));
+ try{if(navigator.share)await navigator.share({title:document.title,url});else{await navigator.clipboard.writeText(url);note('Link copied.')}}catch(e){if(e.name!=='AbortError')prompt('Copy this link',url)}};
+render(1);
+</script></body></html>
